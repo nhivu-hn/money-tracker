@@ -64,11 +64,18 @@ svg text{font:10px -apple-system,sans-serif;fill:var(--muted)}
 <div class="card sec"><h2>By category</h2>
  <div class="chips" id="kind"><button data-k="exp" class="on">Expenses</button><button data-k="inc">Income</button></div>
  <div class="donut" id="donut"></div><div id="cats"></div></div>
+<div class="card sec" id="budCard"><h2>Budgets · this month</h2><div id="bud"></div></div>
+<div class="card sec" id="recCard"><h2>Recurring</h2><div id="rec"></div></div>
 <div class="card sec"><h2>Transactions</h2><div id="list"></div></div>
 <script>
 var COLORS=['#3d7bd9','#e58a2e','#27a37a','#c2459b','#7b5ccc','#d4b02a','#2aa8c4','#d8573f','#6f9a3a','#9a6a4a','#5a6bd6','#c27a9a','#7a7a73'];
 // Data arrives in the #fragment of the link (never sent to any server): base64 of money-book.json
-var raw={};try{var h=decodeURIComponent(location.hash.slice(1)).replace(/[^A-Za-z0-9+/=_-]/g,'').replace(/-/g,'+').replace(/_/g,'/');if(h){var b=atob(h),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);raw=JSON.parse(new TextDecoder('utf-8').decode(u))}}catch(e){raw={};window.ERR=e.message}
+var TXT='',ERR=null;try{var h=decodeURIComponent(location.hash.slice(1)).replace(/[^A-Za-z0-9+/=_-]/g,'').replace(/-/g,'+').replace(/_/g,'/');if(h){var b=atob(h),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);TXT=new TextDecoder('utf-8').decode(u)}}catch(e){ERR=e.message}
+var rows=[],BUD={},REC=[];TXT.split(/\r?\n/).forEach(function(l){var f=l.split('|');
+ if(f[0]==='E'||f[0]==='I')rows.push({type:f[0]==='I'?'inc':'exp',date:f[1],amount:f[2],cat:f[3],note:f.slice(4).join('|')});
+ else if(f[0]==='B'&&f[3]){BUD[f[3].trim()]=parseInt(f[2],10)||0}
+ else if(f[0]==='R'&&f.length>=9)REC.push({amt:parseInt(f[2],10)||0,cat:f[3],note:f[4],freq:f[5],due:f[6],kind:f[7]})});
+var raw={entries:rows};
 var E=(raw.entries||[]).map(function(x){
  var s=String(x.date||''),m=s.match(/(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
  var d=m?new Date(+m[1],+m[2]-1,+m[3],+(m[4]||0),+(m[5]||0)):new Date(NaN);
@@ -124,10 +131,19 @@ function render(){var r=range(),list=E.filter(function(x){return x.d>=r.s&&x.d<r
  var top=Object.keys(g).sort(function(a,b){return g[b]-g[a]})[0];document.getElementById('cTop').textContent=top||'—';document.getElementById('cTopA').textContent=top?fmt(g[top]):'';
  document.getElementById('cAvg').textContent=ne?fmt(exp/ne):'—';document.getElementById('cAvgN').textContent=ne?'across '+ne:'';
  chart(buckets(r,list));donut(list);txlist(list)}
-document.getElementById('sub').textContent=E.length?E.length+' entries recorded':(!location.hash?'No data received — open this page from the Money Tracker shortcut':(window.ERR?'Couldn\'t read data ('+location.hash.length+' chars): '+window.ERR:'Data received but no entries found ('+location.hash.length+' chars)'));
+document.getElementById('sub').textContent=E.length?E.length+' entries recorded':(!location.hash?'No data received — open this page from the Money Tracker shortcut':(ERR?'Couldn\'t read data ('+location.hash.length+' chars): '+ERR:'Data received but no entries found ('+location.hash.length+' chars)'));
 document.getElementById('seg').onclick=function(e){var m=e.target.dataset&&e.target.dataset.m;if(m){mode=m;off=0;render()}};
 document.getElementById('kind').onclick=function(e){var k=e.target.dataset&&e.target.dataset.k;if(k){kind=k;document.querySelectorAll('#kind button').forEach(function(b){b.className=b.dataset.k===k?'on':''});render()}};
 document.getElementById('prev').onclick=function(){off--;render()};document.getElementById('next').onclick=function(){if(off<0){off++;render()}};
+function sideCards(){var now=new Date(),ms=new Date(now.getFullYear(),now.getMonth(),1),me=new Date(now.getFullYear(),now.getMonth()+1,1),sp={};
+ E.forEach(function(x){if(x.type==='exp'&&x.d>=ms&&x.d<me)sp[x.cat]=(sp[x.cat]||0)+x.amt});
+ var ks=Object.keys(BUD).filter(function(k){return BUD[k]>0});document.getElementById('budCard').style.display=ks.length?'':'none';
+ document.getElementById('bud').innerHTML=ks.map(function(k){var s=sp[k]||0,p=s/BUD[k]*100,c=p>=100?'var(--exp)':p>=80?'#e5a52e':'var(--inc)',sp_=k.indexOf(' ');
+  return'<div class="row"><div class="em">'+k.slice(0,sp_)+'</div><div class="t"><div class="n">'+esc(k.slice(sp_+1))+'</div><div class="d">'+fmt(s)+' of '+fmt(BUD[k])+' · '+Math.round(p)+'%</div><div class="bar"><i style="width:'+Math.min(100,p)+'%;background:'+c+'"></i></div></div></div>'}).join('');
+ document.getElementById('recCard').style.display=REC.length?'':'none';
+ document.getElementById('rec').innerHTML=REC.map(function(r){var sp_=r.cat.indexOf(' '),when=r.freq==='yearly'?'Yearly · '+(+r.due.slice(2))+' '+MON[+r.due.slice(0,2)-1]:'Monthly · day '+r.due;
+  return'<div class="row"><div class="em">'+r.cat.slice(0,sp_)+'</div><div class="t"><div class="n">'+esc(r.note||r.cat.slice(sp_+1))+'</div><div class="d">'+when+'</div></div><div class="a'+(r.kind==='I'?' inc':'')+'">'+(r.kind==='I'?'+':'−')+fmt(r.amt)+'</div></div>'}).join('')}
+sideCards();
 render();
 </script>
 </body>
