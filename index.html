@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Money Tracker</title>
+<style>
+:root{--bg:#f4f4f1;--card:#ffffff;--ink:#1c1c1a;--muted:#7a7a73;--line:#e6e5df;--chip:#ecebe5;--inc:#1f9d61;--exp:#e0533d;--accent:#2b2b28;--accentInk:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f0f0e;--card:#1b1b19;--ink:#f2f1ec;--muted:#93928a;--line:#2b2b28;--chip:#262624;--inc:#3ccf8a;--exp:#ff7a63;--accent:#f2f1ec;--accentInk:#111}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",Helvetica,sans-serif;padding:20px 16px 40px;-webkit-text-size-adjust:100%}
+h1{font-size:28px;font-weight:700;letter-spacing:-.02em}
+.sub{color:var(--muted);font-size:13px;margin-top:2px}
+.seg{display:flex;background:var(--chip);border-radius:12px;padding:3px;margin:18px 0 10px}
+.seg button{flex:1;border:0;background:none;color:var(--muted);font:600 14px -apple-system,sans-serif;padding:8px 0;border-radius:9px}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;min-height:34px}
+.nav button{width:34px;height:34px;border-radius:50%;border:0;background:var(--chip);color:var(--ink);font-size:17px}
+.nav button:disabled{opacity:.3}
+.nav .lbl{font-weight:600}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{background:var(--card);border-radius:16px;padding:14px}
+.k{color:var(--muted);font-size:12px;font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+.v{font-size:21px;font-weight:700;margin-top:4px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.v.inc{color:var(--inc)}.v.exp{color:var(--exp)}
+.small{font-size:12px;color:var(--muted);margin-top:2px}
+.sec{margin-top:12px}
+.sec h2{font-size:17px;font-weight:700;margin-bottom:10px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:8px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+svg text{font:10px -apple-system,sans-serif;fill:var(--muted)}
+.chips{display:flex;gap:6px;margin-bottom:10px}
+.chips button{border:0;border-radius:99px;padding:5px 12px;background:var(--chip);color:var(--muted);font:600 13px -apple-system,sans-serif}
+.chips button.on{background:var(--accent);color:var(--accentInk)}
+.donut{display:flex;justify-content:center;margin:4px 0 12px}
+.row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .em{font-size:20px;width:28px;text-align:center}
+.row .t{flex:1;min-width:0}
+.row .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .d{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .a{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.a.inc{color:var(--inc)}
+.day{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 2px}
+.day:first-child{margin-top:0}
+.empty{text-align:center;color:var(--muted);padding:26px 0}
+.bar{height:6px;border-radius:3px;background:var(--chip);margin-top:5px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px}
+</style>
+</head>
+<body>
+<h1>Money Tracker</h1>
+<div class="sub" id="sub"></div>
+<div class="seg" id="seg"><button data-m="all">All</button><button data-m="week">Week</button><button data-m="month">Month</button><button data-m="year">Year</button></div>
+<div class="nav"><button id="prev">‹</button><span class="lbl" id="plabel"></span><button id="next">›</button></div>
+<div class="grid">
+ <div class="card"><div class="k">Income</div><div class="v inc" id="cInc"></div><div class="small" id="cIncN"></div></div>
+ <div class="card"><div class="k">Expenses</div><div class="v exp" id="cExp"></div><div class="small" id="cExpN"></div></div>
+ <div class="card"><div class="k">Top spending</div><div class="v" id="cTop" style="font-size:17px"></div><div class="small" id="cTopA"></div></div>
+ <div class="card"><div class="k">Avg / expense</div><div class="v" id="cAvg"></div><div class="small" id="cAvgN"></div></div>
+</div>
+<div class="card sec"><h2>Timeline</h2><div id="chart"></div>
+ <div class="legend"><span><i class="dot" style="background:var(--inc)"></i>Income</span><span><i class="dot" style="background:var(--exp)"></i>Expenses</span></div></div>
+<div class="card sec"><h2>By category</h2>
+ <div class="chips" id="kind"><button data-k="exp" class="on">Expenses</button><button data-k="inc">Income</button></div>
+ <div class="donut" id="donut"></div><div id="cats"></div></div>
+<div class="card sec"><h2>Transactions</h2><div id="list"></div></div>
+<script>
+var COLORS=['#3d7bd9','#e58a2e','#27a37a','#c2459b','#7b5ccc','#d4b02a','#2aa8c4','#d8573f','#6f9a3a','#9a6a4a','#5a6bd6','#c27a9a','#7a7a73'];
+// Data arrives in the #fragment of the link (never sent to any server): base64 of money-book.json
+var raw={};try{var h=decodeURIComponent(location.hash.slice(1)).replace(/[^A-Za-z0-9+/=_-]/g,'').replace(/-/g,'+').replace(/_/g,'/');if(h){var b=atob(h),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);raw=JSON.parse(new TextDecoder('utf-8').decode(u))}}catch(e){raw={}}
+var E=(raw.entries||[]).map(function(x){
+ var s=String(x.date||''),m=s.match(/(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+ var d=m?new Date(+m[1],+m[2]-1,+m[3],+(m[4]||0),+(m[5]||0)):new Date(NaN);
+ var c=String(x.cat||'Other').trim(),em='',nm=c,sp=c.indexOf(' ');
+ if(sp>0&&!/[A-Za-z0-9]/.test(c.slice(0,sp))){em=c.slice(0,sp);nm=c.slice(sp+1)}
+ return{d:d,type:x.type==='inc'?'inc':'exp',amt:parseInt(String(x.amount||'0').replace(/[^\d]/g,''),10)||0,cat:c,em:em,nm:nm,note:String(x.note||'').trim()}
+}).filter(function(x){return!isNaN(x.d)}).sort(function(a,b){return b.d-a.d});
+var mode='month',kind='exp',off=0;
+var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+function fmt(n){return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.')+'đ'}
+function short(n){if(n>=1e9)return(n/1e9).toFixed(n%1e9?1:0)+'B';if(n>=1e6)return(+(n/1e6).toFixed(1))+'M';if(n>=1e3)return Math.round(n/1e3)+'k';return''+n}
+function sow(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
+function range(){var now=new Date(),s,e,l;
+ if(mode==='week'){s=sow(now);s.setDate(s.getDate()+7*off);e=new Date(s);e.setDate(e.getDate()+7);var z=new Date(e);z.setDate(z.getDate()-1);l=s.getDate()+' '+MON[s.getMonth()]+' – '+z.getDate()+' '+MON[z.getMonth()]+(z.getFullYear()!==now.getFullYear()?' '+z.getFullYear():'')}
+ else if(mode==='month'){s=new Date(now.getFullYear(),now.getMonth()+off,1);e=new Date(s.getFullYear(),s.getMonth()+1,1);l=MON[s.getMonth()]+' '+s.getFullYear()}
+ else if(mode==='year'){s=new Date(now.getFullYear()+off,0,1);e=new Date(s.getFullYear()+1,0,1);l=''+s.getFullYear()}
+ else{s=new Date(0);e=new Date(8e15);l='All time'}
+ return{s:s,e:e,l:l}}
+function buckets(r,list){var b=[];
+ if(mode==='week'){for(var i=0;i<7;i++){var d=new Date(r.s);d.setDate(d.getDate()+i);b.push({l:DOW[i],s:d,e:new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)})}}
+ else if(mode==='month'){var n=new Date(r.s.getFullYear(),r.s.getMonth()+1,0).getDate();for(var i=1;i<=n;i++)b.push({l:(i===1||i%5===0)?''+i:'',s:new Date(r.s.getFullYear(),r.s.getMonth(),i),e:new Date(r.s.getFullYear(),r.s.getMonth(),i+1)})}
+ else if(mode==='year'){for(var i=0;i<12;i++)b.push({l:MON[i].charAt(0),s:new Date(r.s.getFullYear(),i,1),e:new Date(r.s.getFullYear(),i+1,1)})}
+ else{if(!list.length)return b;var lo=list[list.length-1].d,hi=list[0].d,y=lo.getFullYear(),m=lo.getMonth();var cnt=0;while((y<hi.getFullYear()||(y===hi.getFullYear()&&m<=hi.getMonth()))&&cnt<240){b.push({l:MON[m]+(m===0||!b.length?' '+String(y).slice(2):''),s:new Date(y,m,1),e:new Date(y,m+1,1)});m++;if(m>11){m=0;y++}cnt++}
+  if(b.length>12)b=b.slice(-12)}
+ b.forEach(function(k){k.inc=0;k.exp=0;list.forEach(function(x){if(x.d>=k.s&&x.d<k.e)k[x.type]+=x.amt})});return b}
+function chart(b){var el=document.getElementById('chart');if(!b.length){el.innerHTML='<div class="empty">No data yet</div>';return}
+ var W=el.clientWidth||340,H=170,pl=34,pb=18,pt=8,cw=W-pl-4,ch=H-pb-pt,mx=0;b.forEach(function(k){mx=Math.max(mx,k.inc,k.exp)});
+ if(!mx)mx=1;var p=Math.pow(10,Math.floor(Math.log10(mx))),st=[1,2,2.5,5,10].map(function(f){return f*p}).find(function(s){return mx/s<=4})||p*10,top=Math.ceil(mx/st)*st;
+ var s='<svg width="'+W+'" height="'+H+'">';for(var v=0;v<=top+1e-9;v+=st){var y=pt+ch-ch*v/top;s+='<line x1="'+pl+'" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)"/><text x="'+(pl-5)+'" y="'+(y+3)+'" text-anchor="end">'+short(v)+'</text>'}
+ var gw=cw/b.length,bw=Math.max(2,Math.min(14,gw*.36));
+ b.forEach(function(k,i){var cx=pl+gw*i+gw/2;[['inc',-1],['exp',1]].forEach(function(q){var h=ch*k[q[0]]/top;if(h>0){var x=cx+(q[1]<0?-bw-1:1);s+='<rect x="'+x+'" y="'+(pt+ch-h)+'" width="'+bw+'" height="'+h+'" rx="'+Math.min(3,bw/2)+'" fill="var(--'+q[0]+')"/>'}});if(k.l)s+='<text x="'+cx+'" y="'+(H-4)+'" text-anchor="middle">'+k.l+'</text>'});
+ el.innerHTML=s+'</svg>'}
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function donut(list){var g={},tot=0;list.filter(function(x){return x.type===kind}).forEach(function(x){(g[x.cat]=g[x.cat]||{c:x,a:0,n:0});g[x.cat].a+=x.amt;g[x.cat].n++;tot+=x.amt});
+ var arr=Object.keys(g).map(function(k){return g[k]}).sort(function(a,b){return b.a-a.a}),D=document.getElementById('donut'),C=document.getElementById('cats');
+ if(!tot){D.innerHTML='';C.innerHTML='<div class="empty">No '+(kind==='exp'?'expenses':'income')+' in this period</div>';return}
+ var R=70,r=46,cx=90,cy=90,a0=-Math.PI/2,s='<svg width="180" height="180">';
+ arr.forEach(function(o,i){o.col=COLORS[i%COLORS.length];var f=o.a/tot,a1=a0+f*2*Math.PI-(f<1?0.012:0);if(f>=0.9999){s+='<circle cx="'+cx+'" cy="'+cy+'" r="'+(R+r)/2+'" fill="none" stroke="'+o.col+'" stroke-width="'+(R-r)+'"/>'}else{var L=a1-a0>Math.PI?1:0;
+  s+='<path d="M'+(cx+R*Math.cos(a0))+' '+(cy+R*Math.sin(a0))+'A'+R+' '+R+' 0 '+L+' 1 '+(cx+R*Math.cos(a1))+' '+(cy+R*Math.sin(a1))+'L'+(cx+r*Math.cos(a1))+' '+(cy+r*Math.sin(a1))+'A'+r+' '+r+' 0 '+L+' 0 '+(cx+r*Math.cos(a0))+' '+(cy+r*Math.sin(a0))+'Z" fill="'+o.col+'"/>'}a0=a0+f*2*Math.PI});
+ s+='<text x="90" y="86" text-anchor="middle" style="font-size:11px">Total</text><text x="90" y="104" text-anchor="middle" style="font-size:15px;font-weight:700;fill:var(--ink)">'+short(tot)+'</text></svg>';D.innerHTML=s;
+ C.innerHTML=arr.map(function(o){var pc=o.a/tot*100;return'<div class="row"><div class="em">'+(o.c.em||'•')+'</div><div class="t"><div class="n">'+esc(o.c.nm)+'</div><div class="d">'+pc.toFixed(1)+'% · '+o.n+'×</div><div class="bar"><i style="width:'+pc+'%;background:'+o.col+'"></i></div></div><div class="a">'+fmt(o.a)+'</div></div>'}).join('')}
+function txlist(list){var el=document.getElementById('list');if(!list.length){el.innerHTML='<div class="empty">No transactions in this period</div>';return}
+ var h='',last='';list.slice(0,300).forEach(function(x){var k=x.d.getDate()+' '+MON[x.d.getMonth()]+' '+x.d.getFullYear();if(k!==last){h+='<div class="day">'+DOW[(x.d.getDay()+6)%7]+', '+k+'</div>';last=k}
+  var tm=('0'+x.d.getHours()).slice(-2)+':'+('0'+x.d.getMinutes()).slice(-2);
+  h+='<div class="row"><div class="em">'+(x.em||'•')+'</div><div class="t"><div class="n">'+esc(x.nm)+'</div><div class="d">'+tm+(x.note?' · '+esc(x.note):'')+'</div></div><div class="a '+x.type+'">'+(x.type==='inc'?'+':'−')+fmt(x.amt)+'</div></div>'});
+ el.innerHTML=h}
+function render(){var r=range(),list=E.filter(function(x){return x.d>=r.s&&x.d<r.e});
+ document.querySelectorAll('#seg button').forEach(function(b){b.className=b.dataset.m===mode?'on':''});
+ document.getElementById('plabel').textContent=r.l;document.getElementById('prev').style.visibility=document.getElementById('next').style.visibility=mode==='all'?'hidden':'visible';document.getElementById('next').disabled=off>=0;
+ var inc=0,exp=0,ni=0,ne=0,g={};list.forEach(function(x){if(x.type==='inc'){inc+=x.amt;ni++}else{exp+=x.amt;ne++;g[x.cat]=(g[x.cat]||0)+x.amt}});
+ document.getElementById('cInc').textContent=fmt(inc);document.getElementById('cIncN').textContent=ni+' entr'+(ni===1?'y':'ies');
+ document.getElementById('cExp').textContent=fmt(exp);document.getElementById('cExpN').textContent=ne+' entr'+(ne===1?'y':'ies');
+ var top=Object.keys(g).sort(function(a,b){return g[b]-g[a]})[0];document.getElementById('cTop').textContent=top||'—';document.getElementById('cTopA').textContent=top?fmt(g[top]):'';
+ document.getElementById('cAvg').textContent=ne?fmt(exp/ne):'—';document.getElementById('cAvgN').textContent=ne?'across '+ne:'';
+ chart(buckets(r,list));donut(list);txlist(list)}
+document.getElementById('sub').textContent=E.length?E.length+' entries recorded':'No data — open this page from the Money Tracker shortcut';
+document.getElementById('seg').onclick=function(e){var m=e.target.dataset&&e.target.dataset.m;if(m){mode=m;off=0;render()}};
+document.getElementById('kind').onclick=function(e){var k=e.target.dataset&&e.target.dataset.k;if(k){kind=k;document.querySelectorAll('#kind button').forEach(function(b){b.className=b.dataset.k===k?'on':''});render()}};
+document.getElementById('prev').onclick=function(){off--;render()};document.getElementById('next').onclick=function(){if(off<0){off++;render()}};
+render();
+</script>
+</body>
+</html>
